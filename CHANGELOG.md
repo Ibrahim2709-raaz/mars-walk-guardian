@@ -1,0 +1,31 @@
+# Changelog
+
+All notable project changes are recorded here. The project follows semantic versioning from v1.0.0 onward.
+
+## [1.0.0] - 2026-12-09
+
+### Added
+
+- Four mission views: tactical map, rover replay, Mars globe and first-person surface exploration.
+- Python weighted A* terrain routing over a verified 201 × 201 HiRISE DTM crop.
+- Nominal outbound planning and simulated emergency return routing.
+- Scoped Mars bookmarks that restrict safety and feasibility calculations to the verified Gale crop.
+- 3D rover replay using the project rover model, terrain mesh and HiRISE orthophoto.
+- API liveness and terrain-readiness endpoints with release version metadata.
+- Frontend tests for terrain coordinate conversion and bookmark routing scope.
+- Continuous integration for frontend tests, production build, dependency audit and Python tests.
+- Repeatable public deployment smoke test.
+
+### Data boundaries
+
+- HiRISE elevation and orthophoto inputs are measured products.
+- Roughness and local slope proxies are derived.
+- Slip risk, blockage, rover telemetry and rover energy parameters are simulated project assumptions.
+- Global bookmarks outside the verified crop are visualization-only.
+
+### Known limitations
+
+- The target is linked to a supplied Sol 4621 waypoint; exact boxwork geology is unconfirmed.
+- The local slope field is a conservative magnitude proxy rather than directional cross-slope.
+- CRISM overlap at the target remains unverified.
+- This educational system is not flight software or a certified rover-safety product.

@@ -1,11 +1,21 @@
 import unittest
 
-from backend.app.main import RouteRequest, health, route
+from backend.app.main import APP_VERSION, RouteRequest, health, readiness, route, service_info
 
 
 class RoutingApiTests(unittest.TestCase):
     def test_health_endpoint(self) -> None:
-        self.assertEqual(health(), {"status": "ok"})
+        self.assertEqual(health(), {"status": "ok", "version": APP_VERSION})
+
+    def test_service_info_exposes_version_and_docs(self) -> None:
+        self.assertEqual(service_info()["version"], APP_VERSION)
+        self.assertEqual(service_info()["docs"], "/docs")
+
+    def test_readiness_loads_verified_terrain_crop(self) -> None:
+        result = readiness()
+        self.assertEqual(result["status"], "ready")
+        self.assertEqual(result["terrain"]["width_cells"], 201)
+        self.assertEqual(result["terrain"]["height_cells"], 201)
 
     def test_route_endpoint_returns_frontend_contract(self) -> None:
         grid = [

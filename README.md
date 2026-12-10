@@ -1,5 +1,9 @@
 # Mars Rover Guardian
 
+[![Verify v1](https://github.com/Ibrahim2709-raaz/mars-walk-guardian/actions/workflows/ci.yml/badge.svg)](https://github.com/Ibrahim2709-raaz/mars-walk-guardian/actions/workflows/ci.yml)
+[![Deploy frontend](https://github.com/Ibrahim2709-raaz/mars-walk-guardian/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/Ibrahim2709-raaz/mars-walk-guardian/actions/workflows/deploy-pages.yml)
+[![Version](https://img.shields.io/badge/version-1.0.0-orange.svg)](CHANGELOG.md)
+
 Mars Rover Guardian is a four-view Mars exploration and rover-mission planning application built for the NASA Space Apps Challenge. It combines:
 1. **Interactive 3D Mars Globe & Surface Explorer** built with the ArcGIS Maps SDK for JavaScript (`SceneView` in global mode, Mars 2000 spatial reference), referencing the architecture of [Esri Explore Mars](https://github.com/Esri/explore-mars).
 2. **Tactical Rover Traverse & Emergency Rerouting System** in Gale Crater, driven by a Python FastAPI weighted A* routing backend with real HiRISE DTM elevation.
@@ -10,6 +14,8 @@ Mars Rover Guardian is a four-view Mars exploration and rover-mission planning a
 **Routing API:** [mars-walk-guardian-api.onrender.com/health](https://mars-walk-guardian-api.onrender.com/health)
 
 > This is an educational planning demonstration, not flight software or a certified rover-safety system.
+
+**Project documentation:** [Architecture](docs/ARCHITECTURE.md) · [Case study](docs/CASE_STUDY.md) · [Changelog](CHANGELOG.md) · [Release checklist](docs/RELEASE_CHECKLIST.md) · [Contributing](CONTRIBUTING.md)
 
 ---
 
@@ -131,7 +137,7 @@ The first-person camera controller (`src/components/Mars3DScene.tsx`) operates v
 ## Quickstart Setup & Run
 
 ### Prerequisites
-- Node.js 22 & npm
+- Node.js 22.12+ & npm 10+
 - Python (v3.10+)
 
 ### 1. Start Python Routing Backend
@@ -142,6 +148,14 @@ python -m pip install -r backend\requirements.txt
 python -m uvicorn backend.app.main:app --reload --port 8000
 ```
 API health endpoint: `http://127.0.0.1:8000/health`
+
+Additional API endpoints:
+
+- `GET /` — service name, version and documentation link.
+- `GET /ready` — verifies that the 201 × 201 terrain crop can be loaded.
+- `GET /terrain/info` — dataset dimensions, sites, provenance and assumptions.
+- `POST /terrain/route` — calculates a route over the cached terrain crop.
+- `GET /docs` — interactive OpenAPI documentation.
 
 ### 2. Start Frontend
 ```powershell
@@ -157,8 +171,11 @@ Open `http://localhost:5173`. Use the top navigation bar to toggle between:
 ### 3. Verify
 ```powershell
 npm run build
+npm test
 python -m unittest discover -s backend/tests -v
 ```
+
+Run every frontend release gate with `npm run verify`. After deployment, run `npm run smoke:live` to check the public frontend, API readiness and a real nominal route.
 
 ## GitHub Pages
 

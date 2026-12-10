@@ -18,6 +18,9 @@ from .terrain_dataset import (
 )
 
 
+APP_VERSION = "1.0.0"
+
+
 class GridCellModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -78,7 +81,7 @@ class TerrainRouteRequest(BaseModel):
     options: TerrainRoutingOptionsModel = Field(default_factory=TerrainRoutingOptionsModel)
 
 
-app = FastAPI(title="Mars Walk Guardian Routing API", version="0.1.0")
+app = FastAPI(title="Mars Walk Guardian Routing API", version=APP_VERSION)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -92,9 +95,32 @@ app.add_middleware(
 )
 
 
+@app.get("/")
+def service_info() -> dict[str, str]:
+    return {
+        "name": "Mars Walk Guardian Routing API",
+        "version": APP_VERSION,
+        "docs": "/docs",
+    }
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok"}
+    return {"status": "ok", "version": APP_VERSION}
+
+
+@app.get("/ready")
+def readiness() -> dict:
+    info = terrain_info(load_terrain_dataset())
+    return {
+        "status": "ready",
+        "version": APP_VERSION,
+        "terrain": {
+            "width_cells": info["width_cells"],
+            "height_cells": info["height_cells"],
+            "cell_size_m": info["cell_size_m"],
+        },
+    }
 
 
 @app.get("/terrain/info")
