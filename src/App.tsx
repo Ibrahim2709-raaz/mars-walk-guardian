@@ -18,6 +18,7 @@ import { MARS_BOOKMARKS, MarsBookmark } from './data/mars3DData';
 import { EMERGENCY_ROVER_TELEMETRY, NOMINAL_ROVER_TELEMETRY } from './data/mockTelemetry';
 import {
   BASE_POSITION,
+  cellToLngLat,
   isInsideTerrainCrop,
   lngLatToCell,
   SCIENCE_TARGET_POSITION,
@@ -25,7 +26,13 @@ import {
 } from './data/terrainSites';
 import { getBookmarkScope } from './services/bookmarkScope';
 import { EMERGENCY_ROUTE_PROFILE } from './services/routeProfiles';
-import { calculateTerrainRoute, RouteProfile, RouteResult } from './services/routingApi';
+import {
+  calculateTerrainRoute,
+  compareTerrainRoutes,
+  RouteProfile,
+  RouteResult,
+  TerrainRouteComparison
+} from './services/routingApi';
 import {
   LatLng,
   LayerVisibility,
@@ -158,6 +165,9 @@ export const App: React.FC = () => {
   const [viewMode, setViewMode] = useState<ViewMode>('2d-grid');
   const [panelMode, setPanelMode] = useState<PanelMode>('route');
   const [routeProfile, setRouteProfile] = useState<RouteProfile>('balanced');
+  const [routeComparison, setRouteComparison] = useState<TerrainRouteComparison | null>(null);
+  const [isPickingTarget, setIsPickingTarget] = useState(false);
+  const [planningTargetCoordinates, setPlanningTargetCoordinates] = useState<LatLng | null>(null);
   const [isDropModeActive, setIsDropModeActive] = useState<boolean>(false);
   const [isBookmarksOpen, setIsBookmarksOpen] = useState<boolean>(false);
   const [selectedBookmark, setSelectedBookmark] = useState<MarsBookmark | null>(null);
@@ -215,7 +225,7 @@ export const App: React.FC = () => {
     return () => {
       if (timeoutId) window.clearTimeout(timeoutId);
     };
-  }, [routeProfile]);
+  }, []);
 
   const viewBookmark = (bookmark: MarsBookmark) => {
     setSelectedBookmark(bookmark);
@@ -233,6 +243,9 @@ export const App: React.FC = () => {
     setIsEmergency(false);
     setTelemetry(NOMINAL_ROVER_TELEMETRY);
     setBlockedHazardCells(null);
+    setRouteComparison(null);
+    setPlanningTargetCoordinates(null);
+    setIsPickingTarget(false);
     setRoutingError(null);
   };
 
@@ -246,6 +259,9 @@ export const App: React.FC = () => {
 
     setActiveTarget(bookmark);
     viewBookmark(bookmark);
+    setRouteComparison(null);
+    setPlanningTargetCoordinates(null);
+    setIsPickingTarget(false);
 
     if (!isInsideTerrainCrop(bookmark.coordinates)) {
       setRegionalTarget(bookmark);
@@ -334,6 +350,87 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleRouteProfileChange = async (profile: RouteProfile) => {
+    setRouteProfile(profile);
+    const compared = routeComparison?.routes[profile];
+    if (compared?.feasible) {
+      setNormalRouteResult(compared);
+      setNormalRoute(routeResultToRouteData(
+        compared,
+        'normal',
+        `Selected terrain cell ${activeTargetCell.row},${activeTargetCell.column}`
+      ));
+      return;
+    }
+
+    setIsRouting(true);
+    setRoutingError(null);
+    try {
+      const result = await calculateTerrainRoute({
+        start: BASE_POSITION,
+        target: activeTargetCell,
+        rover_state: {
+          battery_wh: 100,
+          battery_reserve_wh: 10,
+          energy_per_meter_wh: 0.25
+        },
+        options: { route_profile: profile }
+      });
+      if (!result.feasible) throw new Error(result.reason ?? 'No feasible route for this strategy.');
+      setNormalRouteResult(result);
+      setNormalRoute(routeResultToRouteData(result, 'normal', activeTarget.name));
+    } catch (error) {
+      setRoutingError(error instanceof Error ? error.message : 'Route strategy calculation failed.');
+    } finally {
+      setIsRouting(false);
+    }
+  };
+
+  const handleSelectPlanningTarget = async (coordinates: LatLng) => {
+    setIsPickingTarget(false);
+    if (!isInsideTerrainCrop(coordinates)) {
+      setRoutingError('Select a target inside the verified 201 × 201 HiRISE terrain crop.');
+      return;
+    }
+
+    const target = lngLatToCell(coordinates[0], coordinates[1]);
+    const snappedCoordinates = cellToLngLat(target.row, target.column);
+    setActiveTargetCell(target);
+    setPlanningTargetCoordinates(snappedCoordinates);
+    setFocusedCoordinates(snappedCoordinates);
+    setIsEmergency(false);
+    setBlockedHazardCells(null);
+    setTelemetry(NOMINAL_ROVER_TELEMETRY);
+    setIsRouting(true);
+    setRoutingError(null);
+
+    try {
+      const comparison = await compareTerrainRoutes({
+        start: BASE_POSITION,
+        target,
+        rover_state: {
+          battery_wh: 100,
+          battery_reserve_wh: 10,
+          energy_per_meter_wh: 0.25
+        }
+      });
+      setRouteComparison(comparison);
+      const selected = comparison.routes[routeProfile];
+      if (!selected.feasible) throw new Error(selected.reason ?? 'No feasible route to this target.');
+      setNormalRouteResult(selected);
+      setNormalRoute(routeResultToRouteData(
+        selected,
+        'normal',
+        `Selected terrain cell ${target.row},${target.column}`
+      ));
+    } catch (error) {
+      setRouteComparison(null);
+      setRoutingError(error instanceof Error ? error.message : 'Route comparison failed.');
+    } finally {
+      setIsRouting(false);
+    }
+  };
+
   useEffect(() => {
     const interval = setInterval(() => {
       setTelemetry((previous) => {
@@ -406,7 +503,10 @@ export const App: React.FC = () => {
                 emergencyRoute={emergencyRoute}
                 blockedHazardCells={blockedHazardCells}
                 focusedCoordinates={focusedCoordinates}
+                planningTargetCoordinates={planningTargetCoordinates}
+                isPickingTarget={isPickingTarget}
                 onClearFocus={() => setFocusedCoordinates(null)}
+                onSelectPlanningTarget={(coordinates) => { void handleSelectPlanningTarget(coordinates); }}
               />
             ) : (
               <Mars3DScene
@@ -482,7 +582,14 @@ export const App: React.FC = () => {
               <RouteProfileSelector
                 value={isEmergency ? EMERGENCY_ROUTE_PROFILE : routeProfile}
                 disabled={isRouting || isEmergency}
-                onChange={setRouteProfile}
+                comparisons={routeComparison?.routes}
+                isPickingTarget={isPickingTarget}
+                onChange={(profile) => { void handleRouteProfileChange(profile); }}
+                onToggleTargetPicker={() => {
+                  setViewMode('2d-grid');
+                  setIsPickingTarget((current) => !current);
+                  setRoutingError(null);
+                }}
               />
 
               <EmergencyControl

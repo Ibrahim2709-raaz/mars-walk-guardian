@@ -1,6 +1,15 @@
 import unittest
 
-from backend.app.main import APP_VERSION, RouteRequest, health, readiness, route, service_info
+from backend.app.main import (
+    APP_VERSION,
+    RouteRequest,
+    TerrainRouteRequest,
+    health,
+    readiness,
+    route,
+    service_info,
+    terrain_route_compare,
+)
 
 
 class RoutingApiTests(unittest.TestCase):
@@ -56,6 +65,26 @@ class RoutingApiTests(unittest.TestCase):
         self.assertIn("battery_remaining_wh", result)
         self.assertIn("route_score", result)
         self.assertEqual(result["route_profile"], "balanced")
+
+    def test_terrain_compare_returns_all_supported_profiles(self) -> None:
+        request = TerrainRouteRequest.model_validate(
+            {
+                "start": {"row": 32, "column": 139},
+                "target": {"row": 100, "column": 100},
+                "rover_state": {
+                    "battery_wh": 100,
+                    "battery_reserve_wh": 10,
+                    "energy_per_meter_wh": 0.25,
+                },
+            }
+        )
+        result = terrain_route_compare(request)
+        self.assertEqual(
+            list(result["routes"]),
+            ["balanced", "safest", "energy_saver"],
+        )
+        self.assertTrue(all(route["feasible"] for route in result["routes"].values()))
+        self.assertEqual(result["routes"]["safest"]["route_profile"], "safest")
 
 
 if __name__ == "__main__":

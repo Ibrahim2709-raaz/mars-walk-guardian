@@ -2,6 +2,20 @@
 
 All notable project changes are recorded here. The project follows semantic versioning from v1.0.0 onward.
 
+## [2.0.0-alpha.2] - 2026-12-10
+
+### Added
+
+- Interactive target selection inside the verified Gale terrain crop.
+- A server-side route-comparison endpoint that evaluates all three V2 strategies against one mission state.
+- Side-by-side distance, energy and normalized-risk outputs for the selected target.
+- A snapped target indicator on the tactical map.
+
+### Safety boundary
+
+- Out-of-crop target clicks are rejected before routing.
+- Regional Mars bookmarks remain visualization-only.
+
 ## [2.0.0-alpha.1] - 2026-12-10
 
 ### Added

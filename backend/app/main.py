@@ -19,7 +19,7 @@ from .terrain_dataset import (
 )
 
 
-APP_VERSION = "2.0.0-alpha.1"
+APP_VERSION = "2.0.0-alpha.2"
 
 RouteProfile = Literal["balanced", "safest", "energy_saver"]
 
@@ -165,3 +165,32 @@ def terrain_route(request: TerrainRouteRequest) -> dict:
         ),
     )
     return asdict(result)
+
+
+@app.post("/terrain/compare")
+def terrain_route_compare(request: TerrainRouteRequest) -> dict:
+    """Calculate the supported route objectives against one shared mission state."""
+    dataset = load_terrain_dataset()
+    blocked_cells = [GridPosition(**position.model_dump()) for position in request.blocked_cells]
+    grid = grid_with_blocked_overrides(dataset, blocked_cells)
+    option_values = request.options.model_dump(exclude={"route_profile"})
+    start = GridPosition(**request.start.model_dump())
+    target = GridPosition(**request.target.model_dump())
+    rover_state = RoverState(**request.rover_state.model_dump())
+
+    return {
+        "routes": {
+            profile: asdict(calculate_route(
+                grid=grid,
+                start=start,
+                target=target,
+                rover_state=rover_state,
+                options=RoutingOptions(
+                    cell_size_m=dataset.cell_size_m,
+                    route_profile=profile,
+                    **option_values,
+                ),
+            ))
+            for profile in ("balanced", "safest", "energy_saver")
+        }
+    }

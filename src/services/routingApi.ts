@@ -87,6 +87,10 @@ export interface TerrainInfo {
   };
 }
 
+export interface TerrainRouteComparison {
+  routes: Record<RouteProfile, RouteResult>;
+}
+
 const ROUTING_API_URL = import.meta.env.VITE_ROUTING_API_URL ?? 'http://localhost:8000';
 
 export async function calculateRoute(request: RouteRequest): Promise<RouteResult> {
@@ -125,4 +129,21 @@ export async function calculateTerrainRoute(request: TerrainRouteRequest): Promi
   }
 
   return response.json() as Promise<RouteResult>;
+}
+
+export async function compareTerrainRoutes(
+  request: TerrainRouteRequest
+): Promise<TerrainRouteComparison> {
+  const response = await fetch(`${ROUTING_API_URL}/terrain/compare`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request)
+  });
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`Route comparison failed (${response.status}): ${detail}`);
+  }
+
+  return response.json() as Promise<TerrainRouteComparison>;
 }

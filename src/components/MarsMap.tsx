@@ -35,7 +35,10 @@ interface MarsMapProps {
   emergencyRoute: RouteData | null;
   blockedHazardCells: { row: number; column: number }[] | null;
   focusedCoordinates: LatLng | null;
+  planningTargetCoordinates?: LatLng | null;
+  isPickingTarget?: boolean;
   onClearFocus: () => void;
+  onSelectPlanningTarget?: (coordinates: LatLng) => void;
 }
 
 const routeFeature = (route: RouteData | null, fallback: LatLng) => ({
@@ -75,11 +78,23 @@ export const MarsMap: React.FC<MarsMapProps> = ({
   emergencyRoute,
   blockedHazardCells,
   focusedCoordinates,
-  onClearFocus
+  planningTargetCoordinates = null,
+  isPickingTarget = false,
+  onClearFocus,
+  onSelectPlanningTarget
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<Marker[]>([]);
+  const isPickingTargetRef = useRef(isPickingTarget);
+  const onSelectPlanningTargetRef = useRef(onSelectPlanningTarget);
+
+  useEffect(() => {
+    isPickingTargetRef.current = isPickingTarget;
+    onSelectPlanningTargetRef.current = onSelectPlanningTarget;
+    const map = mapRef.current;
+    if (map) map.getCanvas().style.cursor = isPickingTarget ? 'crosshair' : '';
+  }, [isPickingTarget, onSelectPlanningTarget]);
 
   useEffect(() => {
     if (!mapContainerRef.current) return;
@@ -207,6 +222,22 @@ export const MarsMap: React.FC<MarsMapProps> = ({
         paint: { 'line-color': '#ef4444', 'line-width': 4.5, 'line-opacity': 0.4, 'line-dasharray': [3, 2] }
       });
 
+      map.addSource('planner-target-source', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      });
+      map.addLayer({
+        id: 'planner-target-ring',
+        type: 'circle',
+        source: 'planner-target-source',
+        paint: {
+          'circle-radius': 11,
+          'circle-color': 'rgba(15, 23, 42, 0.65)',
+          'circle-stroke-color': '#fbbf24',
+          'circle-stroke-width': 3
+        }
+      });
+
       const showOverlayPopup = (event: MapLayerMouseEvent) => {
         const properties = event.features?.[0]?.properties;
         if (!properties) return;
@@ -225,6 +256,11 @@ export const MarsMap: React.FC<MarsMapProps> = ({
       const bounds = new LngLatBounds(GALE_BASE_COORDINATES, GALE_BASE_COORDINATES)
         .extend(BOXWORK_TARGET_COORDINATES);
       map.fitBounds(bounds, { padding: 120, maxZoom: 18.2, duration: 0 });
+    });
+
+    map.on('click', (event) => {
+      if (!isPickingTargetRef.current || !onSelectPlanningTargetRef.current) return;
+      onSelectPlanningTargetRef.current([event.lngLat.lng, event.lngLat.lat]);
     });
 
     const baseMarker = new Marker({
@@ -280,6 +316,31 @@ export const MarsMap: React.FC<MarsMapProps> = ({
     // Route source updates are handled by the effects below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const update = () => {
+      const source = map.getSource('planner-target-source') as GeoJSONSource | undefined;
+      if (!source) return false;
+      source.setData({
+        type: 'FeatureCollection',
+        features: planningTargetCoordinates ? [{
+          type: 'Feature',
+          properties: { label: 'V2 selected mission target' },
+          geometry: { type: 'Point', coordinates: planningTargetCoordinates }
+        }] : []
+      });
+      return true;
+    };
+    const updateWhenReady = () => {
+      if (update()) map.off('styledata', updateWhenReady);
+    };
+    if (!update()) map.on('styledata', updateWhenReady);
+    return () => {
+      map.off('styledata', updateWhenReady);
+    };
+  }, [planningTargetCoordinates]);
 
   useEffect(() => {
     const map = mapRef.current;
