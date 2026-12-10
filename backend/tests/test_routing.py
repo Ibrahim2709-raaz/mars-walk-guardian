@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from backend.app.routing import GridCell, GridPosition, RoverState, calculate_route
+from backend.app.routing import GridCell, GridPosition, RoverState, RoutingOptions, calculate_route
 
 
 CELL_SIZE_M = 5.0
@@ -116,6 +116,46 @@ class CalculateRouteTests(unittest.TestCase):
             [(cell.row, cell.column) for cell in original.path],
             [(cell.row, cell.column) for cell in emergency.path],
         )
+
+    def test_safest_profile_accepts_distance_to_avoid_rough_terrain(self) -> None:
+        grid = make_grid(3, 5)
+        for column in (1, 2, 3):
+            grid[1][column].roughness = 0.25
+
+        balanced = calculate_route(
+            grid,
+            GridPosition(1, 0),
+            GridPosition(1, 4),
+            ROVER_STATE,
+            RoutingOptions(route_profile="balanced"),
+        )
+        safest = calculate_route(
+            grid,
+            GridPosition(1, 0),
+            GridPosition(1, 4),
+            ROVER_STATE,
+            RoutingOptions(route_profile="safest"),
+        )
+
+        self.assertTrue(balanced.feasible)
+        self.assertTrue(safest.feasible)
+        self.assertEqual(balanced.route_profile, "balanced")
+        self.assertEqual(safest.route_profile, "safest")
+        self.assertTrue(all(cell.row == 1 for cell in balanced.path))
+        self.assertTrue(any(cell.row != 1 for cell in safest.path))
+        self.assertGreater(safest.distance_m, balanced.distance_m)
+        self.assertLess(safest.risk_score, balanced.risk_score)
+
+    def test_rejects_unknown_route_profile(self) -> None:
+        result = calculate_route(
+            make_grid(2, 2),
+            GridPosition(0, 0),
+            GridPosition(1, 1),
+            ROVER_STATE,
+            RoutingOptions(route_profile="fastest"),
+        )
+        self.assertFalse(result.feasible)
+        self.assertIn("Unknown route profile", result.reason or "")
 
 
 if __name__ == "__main__":

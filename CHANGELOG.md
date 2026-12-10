@@ -2,6 +2,20 @@
 
 All notable project changes are recorded here. The project follows semantic versioning from v1.0.0 onward.
 
+## [2.0.0-alpha.1] - 2026-12-10
+
+### Added
+
+- Backend-owned Balanced, Safest and Energy Saver route profiles.
+- A V2 mission-strategy selector in the route decision panel.
+- Explicit route-profile metadata in routing results and explanations.
+- A staged V2 roadmap covering interactive local planning, route comparison, export and resilience.
+
+### Changed
+
+- Emergency return routing now explicitly uses the Safest profile.
+- Frontend and API prerelease versions are synchronized at `2.0.0-alpha.1`.
+
 ## [1.0.0] - 2026-12-09
 
 ### Added

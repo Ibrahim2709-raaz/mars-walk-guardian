@@ -17,6 +17,8 @@ export interface GridPosition {
   column: number;
 }
 
+export type RouteProfile = 'balanced' | 'safest' | 'energy_saver';
+
 export interface RouteRequest {
   grid: RoutingGridCell[][];
   start: GridPosition;
@@ -31,6 +33,7 @@ export interface RouteRequest {
     max_along_slope_deg?: number;
     max_cross_slope_deg?: number;
     max_slip_risk?: number;
+    route_profile?: RouteProfile;
   };
 }
 
@@ -43,6 +46,7 @@ export interface RouteResult {
   battery_remaining_wh: number;
   warnings: string[];
   feasible: boolean;
+  route_profile?: RouteProfile;
   reason?: string;
 }
 
@@ -59,6 +63,7 @@ export interface TerrainRouteRequest {
     max_along_slope_deg?: number;
     max_cross_slope_deg?: number;
     max_slip_risk?: number;
+    route_profile?: RouteProfile;
   };
 }
 

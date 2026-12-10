@@ -55,6 +55,7 @@ class RoutingApiTests(unittest.TestCase):
         self.assertAlmostEqual(result["energy_wh"], 3.5355339059)
         self.assertIn("battery_remaining_wh", result)
         self.assertIn("route_score", result)
+        self.assertEqual(result["route_profile"], "balanced")
 
 
 if __name__ == "__main__":

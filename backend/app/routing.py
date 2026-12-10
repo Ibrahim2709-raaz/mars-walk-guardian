@@ -40,6 +40,7 @@ class RoutingOptions:
     max_along_slope_deg: float = 20.0
     max_cross_slope_deg: float = 15.0
     max_slip_risk: float = 0.8
+    route_profile: str = "balanced"
 
 
 @dataclass(slots=True)
@@ -52,6 +53,7 @@ class RouteResult:
     battery_remaining_wh: float
     warnings: list[str]
     feasible: bool
+    route_profile: str
     reason: str | None = None
 
 
@@ -85,6 +87,14 @@ _NEIGHBOR_OFFSETS = (
 
 def _clamp01(value: float) -> float:
     return max(0.0, min(1.0, value))
+
+
+_PROFILE_WEIGHTS: dict[str, tuple[float, float, float]] = {
+    # distance, terrain risk, energy draw
+    "balanced": (1.0, 3.0, 2.0),
+    "safest": (1.0, 8.0, 1.0),
+    "energy_saver": (1.0, 1.0, 6.0),
+}
 
 
 def _cell_key(cell: GridCell | GridPosition) -> tuple[int, int]:
@@ -176,7 +186,12 @@ def _evaluate_edge(
     energy_wh = distance_m * rover_state.energy_per_meter_wh
     usable_energy_wh = max(0.0, rover_state.battery_wh - rover_state.battery_reserve_wh)
     normalized_energy = energy_wh / (energy_wh + max(usable_energy_wh, 1e-12))
-    cost = distance_m * (1.0 + 3.0 * terrain_risk + 2.0 * normalized_energy)
+    distance_weight, risk_weight, energy_weight = _PROFILE_WEIGHTS[options.route_profile]
+    cost = distance_m * (
+        distance_weight
+        + risk_weight * terrain_risk
+        + energy_weight * normalized_energy
+    )
     return _EdgeEvaluation(distance_m, energy_wh, terrain_risk, cost)
 
 
@@ -193,7 +208,7 @@ def _reconstruct_path(
     return path
 
 
-def _infeasible(reason: str, rover_state: RoverState) -> RouteResult:
+def _infeasible(reason: str, rover_state: RoverState, route_profile: str = "balanced") -> RouteResult:
     return RouteResult(
         path=[],
         distance_m=0.0,
@@ -203,6 +218,7 @@ def _infeasible(reason: str, rover_state: RoverState) -> RouteResult:
         battery_remaining_wh=rover_state.battery_wh,
         warnings=[reason],
         feasible=False,
+        route_profile=route_profile,
         reason=reason,
     )
 
@@ -217,21 +233,30 @@ def calculate_route(
     """Find the lowest-cost feasible route through an 8-neighbor terrain grid."""
     options = options or RoutingOptions()
 
+    if options.route_profile not in _PROFILE_WEIGHTS:
+        return _infeasible(
+            f"Unknown route profile: {options.route_profile}.",
+            rover_state,
+            options.route_profile,
+        )
+
     if not grid:
-        return _infeasible("Terrain grid is empty.", rover_state)
+        return _infeasible("Terrain grid is empty.", rover_state, options.route_profile)
     if options.cell_size_m <= 0:
-        return _infeasible("Cell size must be greater than zero.", rover_state)
+        return _infeasible("Cell size must be greater than zero.", rover_state, options.route_profile)
     if rover_state.energy_per_meter_wh < 0:
-        return _infeasible("Energy per metre cannot be negative.", rover_state)
+        return _infeasible("Energy per metre cannot be negative.", rover_state, options.route_profile)
     if rover_state.battery_wh <= rover_state.battery_reserve_wh:
-        return _infeasible("Battery is already at or below the required reserve.", rover_state)
+        return _infeasible(
+            "Battery is already at or below the required reserve.", rover_state, options.route_profile
+        )
 
     start_cell = _get_cell(grid, start)
     target_cell = _get_cell(grid, target)
     if not _is_cell_safe(start_cell, options):
-        return _infeasible("Start cell is unsafe or invalid.", rover_state)
+        return _infeasible("Start cell is unsafe or invalid.", rover_state, options.route_profile)
     if not _is_cell_safe(target_cell, options):
-        return _infeasible("Target cell is unsafe or invalid.", rover_state)
+        return _infeasible("Target cell is unsafe or invalid.", rover_state, options.route_profile)
     assert start_cell is not None and target_cell is not None
 
     labels_by_id: dict[int, _SearchLabel] = {}
@@ -277,6 +302,7 @@ def calculate_route(
                 battery_remaining_wh=battery_remaining_wh,
                 warnings=warnings,
                 feasible=True,
+                route_profile=options.route_profile,
             )
 
         for row_offset, column_offset in _NEIGHBOR_OFFSETS:
@@ -337,4 +363,5 @@ def calculate_route(
     return _infeasible(
         "No safe route satisfies the terrain and battery constraints.",
         rover_state,
+        options.route_profile,
     )

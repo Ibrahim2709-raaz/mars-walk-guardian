@@ -7,6 +7,7 @@ import { Mars3DScene } from './components/Mars3DScene';
 import { OrbitalBookmarks } from './components/OrbitalBookmarks';
 import { RegionalTargetNotice } from './components/RegionalTargetNotice';
 import { RouteExplanation } from './components/RouteExplanation';
+import { RouteProfileSelector } from './components/RouteProfileSelector';
 import { TelemetryHUD } from './components/TelemetryHUD';
 import {
   BOXWORK_TARGET_COORDINATES,
@@ -23,7 +24,8 @@ import {
   TERRAIN_CELL_SIZE_M
 } from './data/terrainSites';
 import { getBookmarkScope } from './services/bookmarkScope';
-import { calculateTerrainRoute, RouteResult } from './services/routingApi';
+import { EMERGENCY_ROUTE_PROFILE } from './services/routeProfiles';
+import { calculateTerrainRoute, RouteProfile, RouteResult } from './services/routingApi';
 import {
   LatLng,
   LayerVisibility,
@@ -129,6 +131,7 @@ function routeResultToRouteData(
     maxSlopeDeg: Number(maxSlopeDeg.toFixed(1)),
     status: type === 'emergency' ? 'recommended' : 'active',
     rationale: `${type === 'emergency' ? 'Fault-aware return' : 'Outbound science'} route calculated by Python weighted A*. ` +
+      `Strategy ${(result.route_profile ?? 'balanced').replace('_', ' ')}. ` +
       `Energy ${result.energy_wh.toFixed(2)} Wh; normalized risk ${result.risk_score.toFixed(2)}; ` +
       `battery remaining ${result.battery_remaining_wh.toFixed(2)} Wh.` +
       (result.warnings.length ? ` Warning: ${result.warnings.join(' ')}` : ''),
@@ -154,6 +157,7 @@ export const App: React.FC = () => {
   const [isEmergency, setIsEmergency] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('2d-grid');
   const [panelMode, setPanelMode] = useState<PanelMode>('route');
+  const [routeProfile, setRouteProfile] = useState<RouteProfile>('balanced');
   const [isDropModeActive, setIsDropModeActive] = useState<boolean>(false);
   const [isBookmarksOpen, setIsBookmarksOpen] = useState<boolean>(false);
   const [selectedBookmark, setSelectedBookmark] = useState<MarsBookmark | null>(null);
@@ -190,7 +194,8 @@ export const App: React.FC = () => {
             battery_wh: 100,
             battery_reserve_wh: 10,
             energy_per_meter_wh: 0.25
-          }
+          },
+          options: { route_profile: routeProfile }
         });
         if (!result.feasible) throw new Error(result.reason ?? 'No feasible outbound route.');
         setNormalRouteResult(result);
@@ -210,7 +215,7 @@ export const App: React.FC = () => {
     return () => {
       if (timeoutId) window.clearTimeout(timeoutId);
     };
-  }, []);
+  }, [routeProfile]);
 
   const viewBookmark = (bookmark: MarsBookmark) => {
     setSelectedBookmark(bookmark);
@@ -267,7 +272,8 @@ export const App: React.FC = () => {
           battery_wh: 100,
           battery_reserve_wh: 10,
           energy_per_meter_wh: 0.25
-        }
+        },
+        options: { route_profile: routeProfile }
       });
       if (!result.feasible) throw new Error(result.reason ?? 'No feasible route to the selected target.');
       setNormalRouteResult(result);
@@ -312,7 +318,8 @@ export const App: React.FC = () => {
           battery_reserve_wh: 10,
           energy_per_meter_wh: 0.25
         },
-        blocked_cells: blockedCells
+        blocked_cells: blockedCells,
+        options: { route_profile: EMERGENCY_ROUTE_PROFILE }
       });
       if (!result.feasible) throw new Error(result.reason ?? 'No feasible emergency return route.');
       setEmergencyRouteResult(result);
@@ -472,6 +479,12 @@ export const App: React.FC = () => {
             />
           ) : (
             <>
+              <RouteProfileSelector
+                value={isEmergency ? EMERGENCY_ROUTE_PROFILE : routeProfile}
+                disabled={isRouting || isEmergency}
+                onChange={setRouteProfile}
+              />
+
               <EmergencyControl
                 isEmergency={isEmergency}
                 isRouting={isRouting}

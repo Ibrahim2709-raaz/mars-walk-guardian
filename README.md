@@ -2,7 +2,7 @@
 
 [![Verify v1](https://github.com/Ibrahim2709-raaz/mars-walk-guardian/actions/workflows/ci.yml/badge.svg)](https://github.com/Ibrahim2709-raaz/mars-walk-guardian/actions/workflows/ci.yml)
 [![Deploy frontend](https://github.com/Ibrahim2709-raaz/mars-walk-guardian/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/Ibrahim2709-raaz/mars-walk-guardian/actions/workflows/deploy-pages.yml)
-[![Version](https://img.shields.io/badge/version-1.0.0-orange.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.0.0--alpha.1-orange.svg)](CHANGELOG.md)
 
 Mars Rover Guardian is a four-view Mars exploration and rover-mission planning application built for the NASA Space Apps Challenge. It combines:
 1. **Interactive 3D Mars Globe & Surface Explorer** built with the ArcGIS Maps SDK for JavaScript (`SceneView` in global mode, Mars 2000 spatial reference), referencing the architecture of [Esri Explore Mars](https://github.com/Esri/explore-mars).
@@ -15,7 +15,9 @@ Mars Rover Guardian is a four-view Mars exploration and rover-mission planning a
 
 > This is an educational planning demonstration, not flight software or a certified rover-safety system.
 
-**Project documentation:** [Architecture](docs/ARCHITECTURE.md) · [Case study](docs/CASE_STUDY.md) · [Changelog](CHANGELOG.md) · [Release checklist](docs/RELEASE_CHECKLIST.md) · [Contributing](CONTRIBUTING.md)
+**Project documentation:** [Architecture](docs/ARCHITECTURE.md) · [V2 roadmap](docs/V2_ROADMAP.md) · [Case study](docs/CASE_STUDY.md) · [Changelog](CHANGELOG.md) · [Release checklist](docs/RELEASE_CHECKLIST.md) · [Contributing](CONTRIBUTING.md)
+
+> **V2 alpha:** The V2 branch adds backend-owned Balanced, Safest and Energy Saver mission strategies. The live public deployment remains the stable V1 release until the V2 backend and frontend pass coordinated deployment checks.
 
 ---
 

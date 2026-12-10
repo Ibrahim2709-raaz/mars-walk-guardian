@@ -1,4 +1,5 @@
 from dataclasses import asdict
+from typing import Literal
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,7 +19,9 @@ from .terrain_dataset import (
 )
 
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "2.0.0-alpha.1"
+
+RouteProfile = Literal["balanced", "safest", "energy_saver"]
 
 
 class GridCellModel(BaseModel):
@@ -53,6 +56,7 @@ class RoutingOptionsModel(BaseModel):
     max_along_slope_deg: float = Field(default=20.0, gt=0, le=90)
     max_cross_slope_deg: float = Field(default=15.0, gt=0, le=90)
     max_slip_risk: float = Field(default=0.8, gt=0, le=1)
+    route_profile: RouteProfile = "balanced"
 
 
 class RouteRequest(BaseModel):
@@ -69,6 +73,7 @@ class TerrainRoutingOptionsModel(BaseModel):
     max_along_slope_deg: float = Field(default=20.0, gt=0, le=90)
     max_cross_slope_deg: float = Field(default=15.0, gt=0, le=90)
     max_slip_risk: float = Field(default=0.8, gt=0, le=1)
+    route_profile: RouteProfile = "balanced"
 
 
 class TerrainRouteRequest(BaseModel):
