@@ -22,6 +22,7 @@ import {
   SCIENCE_TARGET_POSITION,
   TERRAIN_CELL_SIZE_M
 } from './data/terrainSites';
+import { getBookmarkScope } from './services/bookmarkScope';
 import { calculateTerrainRoute, RouteResult } from './services/routingApi';
 import {
   LatLng,
@@ -426,9 +427,7 @@ export const App: React.FC = () => {
                 <OrbitalBookmarks
                   onView={viewBookmark}
                   onSelectTarget={(bookmark) => { void selectBookmarkTarget(bookmark); }}
-                  getBookmarkScope={(bookmark) => bookmark.id === 'gale-base'
-                    ? 'base'
-                    : isInsideTerrainCrop(bookmark.coordinates) ? 'terrain' : 'regional'}
+                  getBookmarkScope={getBookmarkScope}
                   activeTargetId={activeTarget.id}
                   onDropHereMode={() => {
                     setIsDropModeActive(true);

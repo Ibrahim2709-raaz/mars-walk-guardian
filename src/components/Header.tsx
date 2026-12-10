@@ -10,6 +10,7 @@ import {
   Radio
 } from 'lucide-react';
 import { RoverTelemetry } from '../types';
+import { APP_VERSION } from '../version';
 
 export type ViewMode = '3d-orbital' | '3d-surface' | '2d-grid' | '3d-rover';
 
@@ -53,7 +54,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1>Mars Rover Guardian</h1>
-              <span className="mission-version">MVP</span>
+              <span className="mission-version">v{APP_VERSION}</span>
             </div>
             <p>Explainable route planning · Gale Crater</p>
           </div>
